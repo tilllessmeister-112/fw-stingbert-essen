@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Feuerwehr St. Ingbert Mitte – Essensbestellung</title>
+
+<style>
+:root {
+    --bg:#0f0f0f;
+    --panel:#1b1b1b;
+    --red:#b30000;
+    --red2:#e00000;
+    --text:#f2f2f2;
+    --muted:#aaa;
+    --border:#333;
+}
+
+body{
+    margin:0;
+    padding:30px;
+    font-family:"Segoe UI",Roboto,Arial,sans-serif;
+    background:radial-gradient(circle at top,#1a1a1a,#0b0b0b);
+    color:var(--text);
+}
+
+h1{
+    text-align:center;
+    color:var(--red);
+    margin-bottom:5px;
+}
+.subtitle{
+    text-align:center;
+    color:var(--muted);
+    margin-bottom:25px;
+}
+
+.panel{
+    background:var(--panel);
+    border-radius:16px;
+    padding:22px;
+    margin-bottom:25px;
+    box-shadow:0 12px 30px rgba(0,0,0,.45);
+}
+
+input{
+    width:100%;
+    padding:14px;
+    border-radius:12px;
+    border:1px solid var(--border);
+    background:#262626;
+    color:var(--text);
+    font-size:15px;
+}
+
+input:focus{
+    outline:none;
+    border-color:var(--red);
+    box-shadow:0 0 0 2px rgba(179,0,0,.25);
+}
+
+.formular{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:14px;
+}
+
+.feld{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+}
+
+.feld label{
+    font-size:13px;
+    color:var(--muted);
+    font-weight:600;
+    letter-spacing:.03em;
+}
+
+button{
+    padding:15px;
+    border:none;
+    border-radius:14px;
+    background:linear-gradient(135deg,var(--red),#7a0000);
+    color:white;
+    font-size:16px;
+    font-weight:600;
+    cursor:pointer;
+    transition:.2s;
+}
+
+button:hover{
+    background:linear-gradient(135deg,var(--red2),var(--red));
+    transform:translateY(-1px);
+}
+
+.eintragen{
+    grid-column:span 4;
+    margin-top:10px;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+th,td{
+    padding:10px;
+    border-bottom:1px solid var(--border);
+    text-align:center;
+}
+
+th{
+    color:var(--red);
+    text-transform:uppercase;
+    font-size:13px;
+}
+
+tr:hover td{
+    background:#202020;
+}
+
+.loeschen{
+    background:#333;
+    padding:6px 10px;
+    border-radius:6px;
+}
+
+.loeschen:hover{background:var(--red);}
+
+.actions{
+    display:flex;
+    gap:15px;
+    justify-content:center;
+}
+
+@media(max-width:900px){
+    .formular{grid-template-columns:1fr 1fr;}
+    .eintragen{grid-column:span 2;}
+}
+</style>
+</head>
+
+<body>
+
+<h1>🚒 Feuerwehr St. Ingbert Mitte</h1>
+<div class="subtitle">Sammel-Essensbestellung & Abrechnung</div>
+
+<!-- Bestellort -->
+<div class="panel">
+    <input id="wo" placeholder="Wo wird bestellt (z. B. Pizza Müller)"
+           style="text-align:center;font-size:18px;font-weight:600;">
+</div>
+
+<h2 id="titel" style="text-align:center;margin-bottom:20px;"></h2>
+
+<!-- Formular -->
+<div class="panel">
+    <div class="formular">
+        <div class="feld">
+            <label>👨‍🚒 Wer</label>
+            <input id="wer" placeholder="Name">
+        </div>
+
+        <div class="feld">
+            <label>🍔 Was</label>
+            <input id="was" placeholder="z. B. Pizza Salami">
+        </div>
+
+        <div class="feld">
+            <label>💶 Preis (€)</label>
+            <input id="preis" type="number" step="0.01" placeholder="0,00">
+        </div>
+
+        <div class="feld">
+            <label>💰 Geld gegeben (€)</label>
+            <input id="geld" type="number" step="0.01" placeholder="0,00">
+        </div>
+
+        <button class="eintragen" onclick="eintragen()">➕ Bestellung eintragen</button>
+    </div>
+</div>
+
+<!-- Liste -->
+<div class="panel">
+<table>
+<thead>
+<tr>
+    <th>Wer</th>
+    <th>Was</th>
+    <th>Preis €</th>
+    <th>Geld €</th>
+    <th>Rückgeld €</th>
+    <th></th>
+</tr>
+</thead>
+<tbody id="liste"></tbody>
+</table>
+</div>
+
+<!-- Summe -->
+<div class="panel">
+<h3>Gesamtsumme</h3>
+<table>
+<thead>
+<tr><th>Summe €</th></tr>
+</thead>
+<tbody id="summe"></tbody>
+</table>
+</div>
+
+<!-- Aktionen -->
+<div class="actions">
+    <button onclick="exportExcel()">📄 Excel</button>
+    <button onclick="exportPDF()">📄 PDF</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+
+<script>
+function eintragen(){
+    if(!wo.value) return alert("Bitte zuerst den Bestellort eingeben.");
+    titel.innerText="Bestellung bei: "+wo.value;
+
+    let p=parseFloat(preis.value), g=parseFloat(geld.value);
+    if(!wer.value||!was.value||isNaN(p)||isNaN(g)) return;
+
+    liste.innerHTML+=`
+    <tr>
+        <td>${wer.value}</td>
+        <td>${was.value}</td>
+        <td class="preis">${p.toFixed(2)}</td>
+        <td>${g.toFixed(2)}</td>
+        <td>${(g-p).toFixed(2)}</td>
+        <td><button class="loeschen" onclick="loeschen(this)">✖</button></td>
+    </tr>`;
+
+    [wer,was,preis,geld].forEach(f=>f.value="");
+    berechne();
+}
+
+function loeschen(b){
+    b.closest("tr").remove();
+    berechne();
+}
+
+function berechne(){
+    let s=0;
+    document.querySelectorAll(".preis").forEach(p=>s+=parseFloat(p.innerText));
+    summe.innerHTML=`<tr><td>${s.toFixed(2)} €</td></tr>`;
+}
+
+function exportExcel(){
+    let d=[];
+    document.querySelectorAll("#liste tr").forEach(r=>{
+        d.push({
+            Bestellort:wo.value,
+            Wer:r.children[0].innerText,
+            Was:r.children[1].innerText,
+            Preis:r.children[2].innerText,
+            Geld:r.children[3].innerText,
+            Rückgeld:r.children[4].innerText
+        });
+    });
+    let wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d),"Bestellung");
+    XLSX.writeFile(wb,"FW_StIngbert_Mitte_Bestellung.xlsx");
+}
+
+function exportPDF(){
+    const {jsPDF}=window.jspdf;
+    let doc=new jsPDF();
+    doc.text("Feuerwehr St. Ingbert Mitte",14,14);
+    doc.text("Bestellung bei: "+wo.value,14,22);
+
+    let rows=[];
+    document.querySelectorAll("#liste tr").forEach(r=>{
+        rows.push([...r.children].slice(0,5).map(c=>c.innerText));
+    });
+
+    doc.autoTable({
+        head:[["Wer","Was","Preis","Geld","Rückgeld"]],
+        body:rows,
+        startY:30
+    });
+
+    doc.text("Gesamtsumme: "+summe.innerText,14,doc.lastAutoTable.finalY+10);
+    doc.save("FW_StIngbert_Mitte_Bestellung.pdf");
+}
+</script>
+
+</body>
+</html>
